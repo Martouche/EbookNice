@@ -32,15 +32,13 @@ export async function generateMetadata(): Promise<Metadata> {
     openGraph: { siteName, locale: locale === "en" ? "en_GB" : "fr_FR", alternateLocale: locale === "en" ? "fr_FR" : "en_GB", type: "website" },
     twitter: { card: "summary_large_image" },
     // iPhone : « Sur l'écran d'accueil » ouvre le guide en plein écran, comme une app.
-    appleWebApp: { capable: true, title: "Nice.", statusBarStyle: "black-translucent" },
+    appleWebApp: { capable: true, title: "Nice.", statusBarStyle: "default" },
   };
 }
 
 export const viewport: Viewport = {
-  themeColor: [
-    { media: "(prefers-color-scheme: dark)", color: "#0b0b0a" },
-    { media: "(prefers-color-scheme: light)", color: "#f6f2ea" },
-  ],
+  // Thème clair par défaut ; ThemeToggle met à jour cette couleur quand on passe en sombre.
+  themeColor: "#f6f2ea",
   viewportFit: "cover",
 };
 
@@ -52,7 +50,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       <body className={`${display.variable} ${sans.variable} ${mono.variable} font-sans antialiased`}>
         <I18nProvider locale={locale}>
         <MotionProvider>
-        <ThemeProvider attribute="class" defaultTheme="dark" enableSystem={false} disableTransitionOnChange>
+        <ThemeProvider attribute="class" defaultTheme="light" enableSystem={false} disableTransitionOnChange>
           <FavoritesProvider key={user?.id ?? "anon"} initialIds={favoriteIds} isAuthed={!!user}>
             <SiteHeader isAdmin={profile?.role === "ADMIN"} />
             <main className="min-h-[calc(100dvh-var(--header-h))] pb-24 md:pb-0">{children}</main>

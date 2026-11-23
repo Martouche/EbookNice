@@ -3,7 +3,7 @@
 import { AnimatePresence, motion } from "motion/react";
 import { Moon, Sun } from "lucide-react";
 import { useTheme } from "next-themes";
-import { useSyncExternalStore } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 import { useI18n } from "@/lib/i18n/client";
 import { cn } from "@/lib/utils";
 import { springs } from "@/lib/motion-tokens";
@@ -14,7 +14,13 @@ export function ThemeToggle({ className }: { className?: string }) {
   const { resolvedTheme, setTheme } = useTheme();
   const { t } = useI18n();
   const mounted = useSyncExternalStore(subscribe, () => true, () => false);
-  const isDark = mounted ? resolvedTheme === "dark" : true;
+  const isDark = mounted ? resolvedTheme === "dark" : false;
+
+  // Barre d'adresse mobile et app installée : même teinte que le fond du thème choisi.
+  useEffect(() => {
+    if (!resolvedTheme) return;
+    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", resolvedTheme === "dark" ? "#0b0b0a" : "#f6f2ea");
+  }, [resolvedTheme]);
 
   return (
     <button

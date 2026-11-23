@@ -7,7 +7,7 @@
  * - Photos et fonds de carte : copie en cache servie tout de suite, rafraîchie en arrière-plan.
  * Le back-office, l'authentification et les requêtes non-GET ne passent jamais par le cache.
  */
-const VERSION = "v1";
+const VERSION = "v2";
 const PAGES = `pages-${VERSION}`;
 const ASSETS = `assets-${VERSION}`;
 const MEDIA = `media-${VERSION}`;
