@@ -9,20 +9,18 @@ import { getI18n } from "@/lib/i18n/server";
 
 type Props = { params: Promise<{ id: string }> };
 
-const UUID = /^[0-9a-f-]{36}$/i;
-
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { id } = await params;
-  const itinerary = UUID.test(id) ? await getItinerary(id) : null;
+  const itinerary = await getItinerary(id);
   if (!itinerary) return {};
   const { t } = await getI18n();
-  return { title: itinerary.title === FAVORITES_TITLE ? t.carnet.favoritesTitle : itinerary.title };
+  // Page personnelle, partagée par lien : jamais dans les moteurs de recherche.
+  return { title: itinerary.title === FAVORITES_TITLE ? t.carnet.favoritesTitle : itinerary.title, robots: { index: false } };
 }
 
 // RLS : visible si public, ou par son auteur.
 export default async function CarnetPage({ params }: Props) {
   const { id } = await params;
-  if (!UUID.test(id)) notFound();
   const itinerary = await getItinerary(id);
   if (!itinerary) notFound();
 

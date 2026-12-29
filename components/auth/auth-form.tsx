@@ -2,7 +2,7 @@
 
 import { AnimatePresence, motion } from "motion/react";
 import { Loader2 } from "lucide-react";
-import { useActionState, useState } from "react";
+import { useState } from "react";
 import { signIn, signUp, type AuthState } from "@/app/actions/auth";
 import Link from "@/components/link";
 import { Button } from "@/components/ui/button";
@@ -10,14 +10,15 @@ import { Input, Label } from "@/components/ui/input";
 import { Segmented } from "@/components/ui/segmented";
 import { useI18n } from "@/lib/i18n/client";
 import { exitFast, motionTokens, springs } from "@/lib/motion-tokens";
+import { useFormAction } from "@/lib/use-form-action";
 
 type Mode = "connexion" | "inscription";
 
 export function AuthForm({ next, initialError }: { next: string; initialError?: string }) {
   const { t } = useI18n();
   const [mode, setMode] = useState<Mode>("connexion");
-  const [signInState, signInAction, signingIn] = useActionState<AuthState, FormData>(signIn, { error: initialError });
-  const [signUpState, signUpAction, signingUp] = useActionState<AuthState, FormData>(signUp, {});
+  const [signInState, signInProps, signingIn] = useFormAction<AuthState>(signIn, { error: initialError });
+  const [signUpState, signUpProps, signingUp] = useFormAction<AuthState>(signUp, {});
 
   const isSignUp = mode === "inscription";
   const state = isSignUp ? signUpState : signInState;
@@ -36,7 +37,7 @@ export function AuthForm({ next, initialError }: { next: string; initialError?: 
         ]}
       />
 
-      <form action={isSignUp ? signUpAction : signInAction} className="space-y-4">
+      <form {...(isSignUp ? signUpProps : signInProps)} className="space-y-4">
         <input type="hidden" name="next" value={next} />
         <AnimatePresence initial={false}>
           {isSignUp && (

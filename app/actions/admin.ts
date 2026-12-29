@@ -5,10 +5,16 @@ import { redirect } from "next/navigation";
 import { requireAdmin } from "@/lib/admin-auth";
 import type { BestTime } from "@/lib/types";
 import { slugify } from "@/lib/utils";
+import { isStorageUrl, isUuid } from "@/lib/validation";
 
 export interface FormState {
   error?: string;
+  /** Horodatage du dernier enregistrement réussi (confirmation affichée). */
+  savedAt?: number;
 }
+
+const NOT_STORAGE = "Seuls les fichiers de Supabase Storage sont acceptés";
+const INVALID_ID: FormState = { error: "Identifiant invalide." };
 
 const BEST_TIMES: BestTime[] = ["SUNSET", "MORNING", "AFTERNOON", "NIGHT", "ANYTIME"];
 
@@ -37,11 +43,19 @@ export async function savePlace(_: FormState, fd: FormData): Promise<FormState> 
 
   if (!title) return { error: "Le titre est obligatoire." };
   if (!Number.isFinite(lat) || !Number.isFinite(lng)) return { error: "Cliquez sur la carte pour placer le spot." };
-  if (!(priceLevel >= 0 && priceLevel <= 4)) return { error: "Niveau de prix invalide." };
+  if (Math.abs(lat) > 90 || Math.abs(lng) > 180) return { error: "Latitude ou longitude hors limites." };
+  if (!Number.isInteger(priceLevel) || priceLevel < 0 || priceLevel > 4) return { error: "Niveau de prix invalide." };
+  if (id && !isUuid(id)) return INVALID_ID;
+  const slug = slugify(text(fd, "slug") ?? title);
+  if (!slug) return { error: "Le slug doit contenir au moins une lettre ou un chiffre." };
+  const images = jsonArray(fd, "images");
+  const audioUrl = text(fd, "audio_tip_url");
+  const gpxUrl = text(fd, "gpx_url");
+  if (![...images, audioUrl, gpxUrl].every((url) => !url || isStorageUrl(url))) return { error: `${NOT_STORAGE} (photos, audio, GPX).` };
 
   const payload = {
     title,
-    slug: slugify(text(fd, "slug") ?? title),
+    slug,
     description: text(fd, "description"),
     title_en: text(fd, "title_en"),
     description_en: text(fd, "description_en"),
@@ -54,9 +68,9 @@ export async function savePlace(_: FormState, fd: FormData): Promise<FormState> 
     lng,
     price_level: priceLevel,
     local_tip: text(fd, "local_tip"),
-    audio_tip_url: text(fd, "audio_tip_url"),
-    gpx_url: text(fd, "gpx_url"),
-    images: jsonArray(fd, "images"),
+    audio_tip_url: audioUrl,
+    gpx_url: gpxUrl,
+    images,
     tags: jsonArray(fd, "tags"),
     best_time_to_visit: BEST_TIMES.includes(bestTime) ? bestTime : "ANYTIME",
     is_featured: fd.get("is_featured") === "on",
@@ -76,42 +90,58 @@ export async function savePlace(_: FormState, fd: FormData): Promise<FormState> 
   redirect("/admin");
 }
 
-export async function deletePlace(id: string) {
+export async function deletePlace(id: string): Promise<FormState> {
   const supabase = await requireAdmin();
-  await supabase.from("places").delete().eq("id", id);
+  if (!isUuid(id)) return INVALID_ID;
+  const { error } = await supabase.from("places").delete().eq("id", id);
+  if (error) return { error: error.message };
   revalidatePath("/", "layout");
+  return {};
 }
 
-export async function saveChapter(fd: FormData) {
+export async function saveChapter(_: FormState, fd: FormData): Promise<FormState> {
   const supabase = await requireAdmin();
   const id = text(fd, "id");
   const title = text(fd, "title");
-  if (!title) return;
+  if (!title) return { error: "Le titre est obligatoire." };
+  if (id && !isUuid(id)) return INVALID_ID;
+  const slug = slugify(text(fd, "slug") ?? title);
+  if (!slug) return { error: "Le slug doit contenir au moins une lettre ou un chiffre." };
+  // Une image d'un autre site ferait planter la page du chapitre (hôte refusé par next/image).
+  const coverImage = text(fd, "cover_image");
+  if (coverImage && !isStorageUrl(coverImage)) return { error: `${NOT_STORAGE} (image de couverture).` };
 
   const payload = {
     title,
-    slug: slugify(text(fd, "slug") ?? title),
+    slug,
     description: text(fd, "description"),
     title_en: text(fd, "title_en"),
     description_en: text(fd, "description_en"),
-    cover_image: text(fd, "cover_image"),
+    cover_image: coverImage,
     order_index: Number(fd.get("order_index")) || 0,
   };
 
-  if (id) await supabase.from("chapters").update(payload).eq("id", id);
-  else await supabase.from("chapters").insert(payload);
+  const { error } = id
+    ? await supabase.from("chapters").update(payload).eq("id", id)
+    : await supabase.from("chapters").insert(payload);
+  if (error) return { error: error.code === "23505" ? "Ce slug est déjà utilisé par un autre chapitre." : error.message };
   revalidatePath("/", "layout");
+  return { savedAt: Date.now() };
 }
 
-export async function deleteChapter(id: string) {
+export async function deleteChapter(id: string): Promise<FormState> {
   const supabase = await requireAdmin();
-  await supabase.from("chapters").delete().eq("id", id);
+  if (!isUuid(id)) return INVALID_ID;
+  const { error } = await supabase.from("chapters").delete().eq("id", id);
+  if (error) return { error: error.message };
   revalidatePath("/", "layout");
+  return {};
 }
 
 /** Enregistre l'ordre d'une liste de spots (index × 10 : laisse de la place pour des insertions). */
 export async function reorderPlaces(orderedIds: string[]): Promise<FormState> {
   const supabase = await requireAdmin();
+  if (!Array.isArray(orderedIds) || !orderedIds.every(isUuid)) return INVALID_ID;
   const results = await Promise.all(
     orderedIds.map((id, index) => supabase.from("places").update({ sort_order: (index + 1) * 10 }).eq("id", id)),
   );
@@ -130,7 +160,8 @@ export async function reorderPlaces(orderedIds: string[]): Promise<FormState> {
 
 export async function setPlaceFeatured(id: string, featured: boolean): Promise<FormState> {
   const supabase = await requireAdmin();
-  const { error } = await supabase.from("places").update({ is_featured: featured }).eq("id", id);
+  if (!isUuid(id)) return INVALID_ID;
+  const { error } = await supabase.from("places").update({ is_featured: featured === true }).eq("id", id);
   if (error) return { error: error.message };
   revalidatePath("/", "layout");
   return {};

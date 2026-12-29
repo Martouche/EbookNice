@@ -4,7 +4,7 @@ import { AnimatePresence, motion, Reorder } from "motion/react";
 import { FileAudio, ImagePlus, Loader2, MapPin, Route, Save, X } from "lucide-react";
 import dynamic from "next/dynamic";
 import Image from "next/image";
-import { useActionState, useState, type ChangeEvent, type ReactNode } from "react";
+import { useState, type ChangeEvent, type ReactNode } from "react";
 import { savePlace, type FormState } from "@/app/actions/admin";
 import { Button } from "@/components/ui/button";
 import { Chip } from "@/components/ui/chip";
@@ -12,6 +12,7 @@ import { Input, Label, Select, Textarea } from "@/components/ui/input";
 import { BEST_TIME_LABELS, NICE_CENTER, PRICE_LABELS, SUGGESTED_TAGS } from "@/lib/constants";
 import { uploadToStorage, type Bucket } from "@/lib/storage";
 import type { BestTime, Category, Chapter, Place } from "@/lib/types";
+import { useFormAction } from "@/lib/use-form-action";
 import { cn, slugify } from "@/lib/utils";
 import { springs } from "@/lib/motion-tokens";
 
@@ -47,7 +48,7 @@ export function PlaceForm({
   chapters: Chapter[];
   categories: Category[];
 }) {
-  const [state, action, saving] = useActionState<FormState, FormData>(savePlace, {});
+  const [state, formProps, saving] = useFormAction<FormState>(savePlace, {});
   const [title, setTitle] = useState(place?.title ?? "");
   const [slug, setSlug] = useState(place?.slug ?? "");
   const [slugTouched, setSlugTouched] = useState(!!place);
@@ -82,7 +83,7 @@ export function PlaceForm({
   const allTags = [...new Set([...SUGGESTED_TAGS, ...tags])];
 
   return (
-    <form action={action} className="space-y-6 pb-24">
+    <form {...formProps} className="space-y-6 pb-24">
       {place && <input type="hidden" name="id" value={place.id} />}
       <input type="hidden" name="images" value={JSON.stringify(images)} />
       <input type="hidden" name="tags" value={JSON.stringify(tags)} />

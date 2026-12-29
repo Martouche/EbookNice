@@ -87,6 +87,7 @@ const fr = {
     compose: "Composer ma balade",
     another: "Une autre idée",
     save: "Garder dans mon carnet",
+    saveError: "L'itinéraire n'a pas pu être enregistré. Réessayez.",
     empty: "Choisis ta durée et ton humeur : on s'occupe du reste, en regroupant les étapes proches.",
     none: "Aucune adresse ne correspond encore à cette envie.",
     day: (n: number) => `Jour ${n}`,
@@ -219,6 +220,7 @@ const fr = {
     private: "Privé",
     deleteItinerary: "Supprimer l'itinéraire",
   },
+  error: { title: "Un petit grain de sable", lead: "La page n'a pas pu se charger. Réessayez dans un instant.", retry: "Réessayer" },
   notFound: { kicker: "Erreur 404", title: ["Perdu dans les ", "ruelles"], lead: "Même les Niçois s'égarent parfois dans le Vieux-Nice.", back: "Retour au guide" },
 };
 
@@ -314,6 +316,7 @@ const en: Dictionary = {
     compose: "Plan my outing",
     another: "Another idea",
     save: "Save to my list",
+    saveError: "Your itinerary couldn't be saved. Please try again.",
     empty: "Pick a duration and a mood: we'll do the rest, grouping nearby stops together.",
     none: "No places match this mood yet.",
     day: (n: number) => `Day ${n}`,
@@ -446,6 +449,7 @@ const en: Dictionary = {
     private: "Private",
     deleteItinerary: "Delete itinerary",
   },
+  error: { title: "A small hiccup", lead: "This page couldn't load. Please try again in a moment.", retry: "Try again" },
   notFound: { kicker: "Error 404", title: ["Lost in the ", "alleys"], lead: "Even locals sometimes get lost in Old Nice.", back: "Back to the guide" },
 };
 

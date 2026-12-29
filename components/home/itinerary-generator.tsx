@@ -29,6 +29,7 @@ export function ItineraryGenerator({ places }: { places: PlaceWithRelations[] })
   const [stops, setStops] = useState<ItineraryStop[] | null>(null);
   const [generation, setGeneration] = useState(0);
   const [saving, startSaving] = useTransition();
+  const [saveFailed, setSaveFailed] = useState(false);
 
   const generate = (d = duration, v = vibe) => {
     setStops(buildItinerary(places, d, v));
@@ -41,6 +42,7 @@ export function ItineraryGenerator({ places }: { places: PlaceWithRelations[] })
       router.push(localize(`/connexion?next=${encodeURIComponent(localize("/"))}`));
       return;
     }
+    setSaveFailed(false);
     startSaving(async () => {
       const result = await createItinerary({
         title: `${t.itinerary.durations[duration]} · ${t.itinerary.vibes[vibe]}`,
@@ -48,6 +50,7 @@ export function ItineraryGenerator({ places }: { places: PlaceWithRelations[] })
         isPublic: true,
       });
       if ("id" in result && result.id) router.push(localize(`/carnet/${result.id}`));
+      else setSaveFailed(true);
     });
   };
 
@@ -103,6 +106,7 @@ export function ItineraryGenerator({ places }: { places: PlaceWithRelations[] })
                 </Button>
               )}
             </div>
+            {saveFailed && <p role="alert" className="text-sm text-red-500">{t.itinerary.saveError}</p>}
           </div>
         </div>
 

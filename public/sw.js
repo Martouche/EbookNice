@@ -12,7 +12,8 @@ const PAGES = `pages-${VERSION}`;
 const ASSETS = `assets-${VERSION}`;
 const MEDIA = `media-${VERSION}`;
 const OFFLINE_URL = "/offline.html";
-const LIMITS = { [PAGES]: 60, [MEDIA]: 400 };
+// ASSETS : chaque déploiement ajoute de nouveaux fichiers, les plus anciens sont oubliés au-delà de la limite.
+const LIMITS = { [PAGES]: 60, [ASSETS]: 250, [MEDIA]: 400 };
 
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(PAGES).then((cache) => cache.add(OFFLINE_URL)));

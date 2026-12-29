@@ -1,6 +1,7 @@
 import "server-only";
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
+import { cache } from "react";
 
 export async function createClient() {
   const cookieStore = await cookies();
@@ -24,3 +25,15 @@ export async function createClient() {
     },
   );
 }
+
+/**
+ * Client + utilisateur vérifié auprès de Supabase Auth. cache() : une seule vérification réseau par rendu,
+ * partagée entre le layout, la page et les requêtes de lib/data.ts (sans effet dans les Server Actions).
+ */
+export const getUserClient = cache(async () => {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  return { supabase, user };
+});

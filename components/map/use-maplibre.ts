@@ -71,7 +71,7 @@ export function useMaplibre(
         );
       }
       instance.once("load", () => !cancelled && setState({ map: instance, lib }));
-    })();
+    })().catch((error) => console.error("[carte] chargement impossible :", error));
 
     return () => {
       cancelled = true;

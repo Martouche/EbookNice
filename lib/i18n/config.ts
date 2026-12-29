@@ -30,7 +30,8 @@ export const isLocalizable = (path: string) =>
 /** `/en/lieux/x` → { locale: "en", path: "/lieux/x" } ; `/lieux/x` → { locale: null, path: "/lieux/x" }. */
 export function splitLocalePath(pathname: string): { locale: Locale | null; path: string } {
   const match = /^\/(en)(\/.*)?$/.exec(pathname);
-  return match ? { locale: match[1] as Locale, path: match[2] || "/" } : { locale: null, path: pathname };
+  // « /en//evil.com » : un seul « / » en tête, sinon le chemin restant serait lu comme l'adresse d'un autre site.
+  return match ? { locale: match[1] as Locale, path: `/${(match[2] ?? "").replace(/^[/\\]+/, "")}` } : { locale: null, path: pathname };
 }
 
 /**

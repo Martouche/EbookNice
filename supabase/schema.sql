@@ -77,6 +77,12 @@ create table if not exists public.places (
 -- Bases créées avant l'ajout des crédits photo.
 alter table public.places add column if not exists image_credits jsonb not null default '[]';
 alter table public.places add column if not exists sort_order integer not null default 1000;
+-- Version anglaise (migration 004 : colonnes seules, les traductions sont dans le fichier de migration).
+alter table public.places   add column if not exists title_en       text;
+alter table public.places   add column if not exists description_en text;
+alter table public.places   add column if not exists local_tip_en   text;
+alter table public.chapters add column if not exists title_en       text;
+alter table public.chapters add column if not exists description_en text;
 create index if not exists places_sort_idx on public.places (sort_order, title);
 
 create index if not exists places_chapter_idx  on public.places (chapter_id);
@@ -101,6 +107,24 @@ create table if not exists public.custom_itineraries (
 );
 
 create index if not exists itineraries_user_idx on public.custom_itineraries (user_id);
+
+-- Limites de taille (migration 007) : l'API Supabase est publique.
+do $$ begin
+  alter table public.custom_itineraries
+    add constraint guide_itineraries_title_len check (char_length(title) between 1 and 120) not valid;
+exception when duplicate_object then null; end $$;
+
+do $$ begin
+  alter table public.custom_itineraries
+    add constraint guide_itineraries_places_max check (cardinality(place_ids) <= 200) not valid;
+exception when duplicate_object then null; end $$;
+
+-- Écritures par l'utilisateur seulement : l'inscription (trigger) tronque, voir plus bas.
+do $$ begin
+  alter table public.profiles
+    add constraint guide_profiles_text_len
+    check (char_length(coalesce(full_name, '')) <= 200 and char_length(coalesce(avatar_url, '')) <= 2000) not valid;
+exception when duplicate_object then null; end $$;
 
 -- ----------------------------------------------------------------------------
 -- 3. Helpers & trigger d'inscription
@@ -131,8 +155,8 @@ begin
   values (
     new.id,
     new.email,
-    new.raw_user_meta_data ->> 'full_name',
-    new.raw_user_meta_data ->> 'avatar_url'
+    left(new.raw_user_meta_data ->> 'full_name', 200),
+    left(new.raw_user_meta_data ->> 'avatar_url', 2000)
   )
   on conflict (id) do nothing;
   return new;
@@ -146,7 +170,7 @@ create trigger guide_on_auth_user_created
 
 -- Rattrapage : profils pour les comptes créés avant ce script (ex. admin du site).
 insert into public.profiles (id, email, full_name, avatar_url)
-select id, email, raw_user_meta_data ->> 'full_name', raw_user_meta_data ->> 'avatar_url'
+select id, email, left(raw_user_meta_data ->> 'full_name', 200), left(raw_user_meta_data ->> 'avatar_url', 2000)
 from auth.users
 where email is not null
 on conflict (id) do nothing;
@@ -237,9 +261,11 @@ on conflict (id) do update
       allowed_mime_types = excluded.allowed_mime_types;
 
 drop policy if exists "guide_assets_public_read" on storage.objects;
-create policy "guide_assets_public_read" on storage.objects
-  for select to anon, authenticated
-  using (bucket_id in ('places-images', 'gpx-tracks'));
+drop policy if exists "guide_assets_admin_read" on storage.objects;
+-- Fichiers publics par leur URL (buckets publics) ; seul l'admin peut lister leur contenu.
+create policy "guide_assets_admin_read" on storage.objects
+  for select to authenticated
+  using (bucket_id in ('places-images', 'gpx-tracks') and public.guide_is_admin());
 
 drop policy if exists "guide_assets_admin_insert" on storage.objects;
 create policy "guide_assets_admin_insert" on storage.objects

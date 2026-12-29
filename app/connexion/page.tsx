@@ -5,6 +5,7 @@ import { AuthForm } from "@/components/auth/auth-form";
 import { QuickAuth } from "@/components/auth/quick-auth";
 import { getSession } from "@/lib/data";
 import { getI18n } from "@/lib/i18n/server";
+import { safeInternalPath } from "@/lib/safe-path";
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: (await getI18n()).t.meta.login };
@@ -16,7 +17,7 @@ export default async function LoginPage({
   searchParams: Promise<{ next?: string; erreur?: string }>;
 }) {
   const [{ next: nextParam, erreur }, { user }, { t }] = await Promise.all([searchParams, getSession(), getI18n()]);
-  const next = nextParam?.startsWith("/") && !nextParam.startsWith("//") ? nextParam : "/compte";
+  const next = safeInternalPath(nextParam);
   if (user) redirect(next);
 
   return (

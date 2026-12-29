@@ -4,18 +4,13 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { localizePath } from "@/lib/i18n/config";
 import { getI18n } from "@/lib/i18n/server";
+import { safeInternalPath } from "@/lib/safe-path";
 import { SITE_URL } from "@/lib/site";
 import { createClient } from "@/lib/supabase/server";
 
 export interface AuthState {
   error?: string;
   message?: string;
-}
-
-/** N'autorise que les redirections internes (évite les open-redirects). */
-function safeNext(value: FormDataEntryValue | null) {
-  const next = typeof value === "string" ? value : "";
-  return next.startsWith("/") && !next.startsWith("//") ? next : "/compte";
 }
 
 export async function signIn(_: AuthState, formData: FormData): Promise<AuthState> {
@@ -27,7 +22,7 @@ export async function signIn(_: AuthState, formData: FormData): Promise<AuthStat
   if (error) return { error: (await getI18n()).t.auth.errors.invalidCredentials };
 
   revalidatePath("/", "layout");
-  redirect(safeNext(formData.get("next")));
+  redirect(safeInternalPath(formData.get("next")));
 }
 
 export async function signUp(_: AuthState, formData: FormData): Promise<AuthState> {
@@ -35,12 +30,12 @@ export async function signUp(_: AuthState, formData: FormData): Promise<AuthStat
   if (password.length < 8) return { error: (await getI18n()).t.auth.errors.passwordTooShort };
 
   const supabase = await createClient();
-  const next = safeNext(formData.get("next"));
+  const next = safeInternalPath(formData.get("next"));
   const { data, error } = await supabase.auth.signUp({
     email: String(formData.get("email") ?? ""),
     password,
     options: {
-      data: { full_name: String(formData.get("full_name") ?? "").trim() || null },
+      data: { full_name: String(formData.get("full_name") ?? "").trim().slice(0, 80) || null },
       emailRedirectTo: `${SITE_URL}/auth/callback?next=${encodeURIComponent(next)}`,
     },
   });
@@ -71,6 +66,8 @@ export async function requestPasswordReset(_: AuthState, formData: FormData): Pr
     redirectTo: `${SITE_URL}/auth/callback?next=${encodeURIComponent(next)}`,
   });
   if (error?.status === 429) return { error: t.auth.tooMany };
+  // Panne d'envoi (SMTP…) : tracée côté serveur seulement, la réponse ne doit pas révéler si le compte existe.
+  if (error) console.error("[auth] réinitialisation du mot de passe :", error.message);
   return { message: t.auth.forgot.sent };
 }
 

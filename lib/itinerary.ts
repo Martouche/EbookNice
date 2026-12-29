@@ -1,5 +1,5 @@
+import { distanceMeters } from "./geo";
 import type { PlaceWithRelations } from "./types";
-import { haversineKm } from "./utils";
 
 export const DURATIONS = [
   { id: "2h", stops: 2 },
@@ -55,7 +55,7 @@ export function buildItinerary(places: PlaceWithRelations[], durationId: Duratio
   const picked = [pool.splice(Math.floor(Math.random() * pool.length), 1)[0]];
   while (picked.length < duration.stops && pool.length > 0) {
     const last = picked[picked.length - 1];
-    pool.sort((a, b) => haversineKm(last, a) - haversineKm(last, b));
+    pool.sort((a, b) => distanceMeters(last, a) - distanceMeters(last, b));
     // Un soupçon d'aléatoire entre les deux plus proches pour varier les propositions.
     const next = pool.length > 1 && Math.random() < 0.3 ? 1 : 0;
     picked.push(pool.splice(next, 1)[0]);
@@ -72,7 +72,7 @@ export function buildItinerary(places: PlaceWithRelations[], durationId: Duratio
     let clock = durationId === "2h" ? 17 * 60 : 9 * 60 + 30;
     dayPlaces.forEach((place, i) => {
       const previous = i > 0 ? dayPlaces[i - 1] : null;
-      const km = previous ? haversineKm(previous, place) : null;
+      const km = previous ? distanceMeters(previous, place) / 1000 : null;
       if (km !== null) clock += Math.max(10, Math.round(km * 4)); // ~15 km/h en moyenne urbaine
       const stay = durationId === "2h" ? 45 : (STAY_MINUTES[place.category?.slug ?? ""] ?? 60);
       stops.push({ place, day: day + 1, start: formatTime(clock), stayMinutes: stay, kmFromPrevious: km });
